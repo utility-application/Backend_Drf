@@ -1,4 +1,10 @@
+from django.conf import settings
+
 from apps.transactions.services import OK, REJECTED, UNKNOWN, ProviderResult
+from apps.vtpass import client
+
+
+SERVICE_IDS = {"mtn": "mtn", "airtel": "airtel", "glo": "glo", "9mobile": "etisalat"}
 
 
 class MockAirtimeProvider:
@@ -25,5 +31,28 @@ class MockAirtimeProvider:
         return ProviderResult(UNKNOWN, message="Provider has no final status yet.")
 
 
+class VTpassAirtimeProvider:
+    name = "vtpass"
+
+    def purchase(self, txn):
+        request_id = client.attach_request_id(txn)
+        data = client.call(
+            "POST",
+            "pay",
+            {
+                "request_id": request_id,
+                "serviceID": SERVICE_IDS[txn.metadata["network"]],
+                "amount": txn.amount // 100, 
+                "phone": txn.recipient,
+            },
+        )
+        return client.to_result(data)
+
+    def query(self, txn):
+        return client.requery(txn)
+
+
 def get_provider():
+    if settings.BILLS_PROVIDER == "vtpass":
+        return VTpassAirtimeProvider()
     return MockAirtimeProvider()

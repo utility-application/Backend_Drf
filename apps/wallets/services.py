@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Max
 
 from apps.ledger.models import LedgerEntry
 
@@ -22,11 +23,10 @@ def _apply(wallet_id, amount, direction, reference, description=""):
         raise ValueError("Amount must be a positive whole number of kobo.")
 
     with transaction.atomic():
-        # select_for_update locks this wallet row until the block ends, so two
-        # simultaneous requests can't both read the same balance and overspend.
+        
         wallet = Wallet.objects.select_for_update().get(pk=wallet_id)
 
-        # Idempotency: this reference was already processed, so return it unchanged.
+        
         existing = LedgerEntry.objects.filter(wallet=wallet, reference=reference).first()
         if existing:
             return existing
@@ -42,11 +42,15 @@ def _apply(wallet_id, amount, direction, reference, description=""):
         else:
             after = before + amount
 
+        
+        last = LedgerEntry.objects.filter(wallet=wallet).aggregate(m=Max("sequence"))["m"] or 0
+
         wallet.balance = after
         wallet.save(update_fields=["balance", "updated_at"])
 
         return LedgerEntry.objects.create(
             wallet=wallet,
+            sequence=last + 1,
             direction=direction,
             amount=amount,
             balance_before=before,

@@ -201,3 +201,55 @@ check("undelivered purchase was refunded", balance(token) == held + 10000)
 after = balance(token)
 reconcile()
 check("running reconcile again changes nothing", balance(token) == after)
+# ------------------------------------------------------- 6. data bundles
+print("\n6. DATA BUNDLES")
+
+
+def buy_data(key, phone, plan_id, extra=None):
+    body = {"plan_id": plan_id, "phone_number": phone}
+    body.update(extra or {})
+    return call(
+        "POST",
+        "/api/v1/data/purchase/",
+        body,
+        token=token,
+        headers={"Idempotency-Key": f"{RUN}-{key}"},
+    )
+
+
+code, plans = call("GET", "/api/v1/data/plans/?network=mtn", token=token)
+if code != 200 or not plans:
+    raise SystemExit("No data plans found. Run: python manage.py seed_data_plans")
+check("MTN plan list is returned", True)
+plan = plans[0]
+d0 = balance(token)
+
+# The client also sends amount=1. It must be ignored.
+code, d1 = buy_data("d-ok", "08012345678", plan["id"], {"amount": 1})
+check("data purchase succeeds (201, success)", code == 201 and d1.get("status") == "success", (code, d1))
+check(
+    "price comes from the server, not the client",
+    d1.get("amount") == plan["price"] and balance(token) == d0 - plan["price"],
+    d1,
+)
+
+code, d1b = buy_data("d-ok", "08012345678", plan["id"])
+check("same key returns the SAME transaction", d1b.get("id") == d1.get("id"), d1b)
+check("same key does NOT charge twice", balance(token) == d0 - plan["price"])
+
+code, d2 = buy_data("d-rej", "08012340000", plan["id"])
+check("provider rejection -> 400, failed", code == 400 and d2.get("status") == "failed", (code, d2))
+check("rejected data purchase was refunded", balance(token) == d0 - plan["price"])
+
+code, d3 = buy_data("d-lost", "08012348888", plan["id"])
+check("data timeout -> 202, processing", code == 202 and d3.get("status") == "processing", (code, d3))
+reconcile()
+code, data = call("GET", f"/api/v1/transactions/{d3['id']}/", token=token)
+check("undelivered data purchase becomes failed", data.get("status") == "failed", data)
+check("undelivered data purchase was refunded", balance(token) == d0 - plan["price"])
+
+code, data = buy_data("d-bad", "08012345678", "pln_doesnotexist")
+check("unknown plan is refused (404)", code == 404, (code, data))
+
+code, data = buy_data("d-phone", "12345", plan["id"])
+check("invalid phone number is refused (400)", code == 400, (code, data))

@@ -15,8 +15,10 @@ class LedgerEntry(BaseModel):
         on_delete=models.PROTECT,
         related_name="ledger_entries",
     )
+    
+    sequence = models.BigIntegerField(default=0)
     direction = models.CharField(max_length=10, choices=Direction.choices)
-    # Always positive, in kobo. The direction says whether it adds or subtracts.
+    
     amount = models.BigIntegerField()
     balance_before = models.BigIntegerField()
     balance_after = models.BigIntegerField()
@@ -24,7 +26,8 @@ class LedgerEntry(BaseModel):
     description = models.CharField(max_length=255, blank=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        
+        ordering = ["-created_at", "-sequence"]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(amount__gt=0),
@@ -33,6 +36,11 @@ class LedgerEntry(BaseModel):
             models.UniqueConstraint(
                 fields=["wallet", "reference"],
                 name="ledger_unique_reference_per_wallet",
+            ),
+            models.UniqueConstraint(
+                fields=["wallet", "sequence"],
+                condition=models.Q(sequence__gt=0),
+                name="ledger_unique_sequence_per_wallet",
             ),
         ]
         indexes = [

@@ -28,8 +28,10 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.wallets",
     "apps.ledger",
+    "apps.data",
     "apps.transactions",
     "apps.funding",
+    "apps.electricity",
     "rest_framework_simplejwt.token_blacklist",
 ]
 
@@ -118,3 +120,8 @@ SIMPLE_JWT = {
 }
 PAYMENT_WEBHOOK_SECRET = env("PAYMENT_WEBHOOK_SECRET")
 PAYMENT_GATEWAY = env("PAYMENT_GATEWAY", default="apps.funding.gateways.mock.MockGateway")
+BILLS_PROVIDER = env("BILLS_PROVIDER", default="mock")  # "mock" or "vtpass"
+VTPASS_BASE_URL = env("VTPASS_BASE_URL", default="https://sandbox.vtpass.com/api")
+VTPASS_API_KEY = env("VTPASS_API_KEY", default="")
+VTPASS_PUBLIC_KEY = env("VTPASS_PUBLIC_KEY", default="")
+VTPASS_SECRET_KEY = env("VTPASS_SECRET_KEY", default="")
