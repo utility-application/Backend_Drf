@@ -5,7 +5,7 @@ from apps.transactions.services import OK, REJECTED, UNKNOWN, ProviderResult
 
 VALID = "valid"
 INVALID = "invalid"
-UNAVAILABLE = "unavailable" 
+UNAVAILABLE = "unavailable"  
 
 
 @dataclass
@@ -22,13 +22,15 @@ def _mock_token():
 
 
 def _extra(txn):
-    # Only prepaid meters get a token.
+    
     if txn.metadata.get("meter_type") == "prepaid":
         return {"token": _mock_token()}
     return {}
 
 
 class MockElectricityProvider:
+
+
     name = "mock"
 
     def verify(self, disco, meter_number, meter_type):

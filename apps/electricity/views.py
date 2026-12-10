@@ -19,8 +19,6 @@ class DiscoListView(APIView):
 
 
 class VerifyMeterView(APIView):
-    # Verification reveals a customer's name and address, so it is rate-limited
-    # tightly. Otherwise someone could try thousands of meter numbers.
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "verify"
 
@@ -83,6 +81,6 @@ class ElectricityPurchaseView(APIView):
         elif txn.status == Transaction.Status.FAILED:
             code = status.HTTP_400_BAD_REQUEST
         else:
-            code = status.HTTP_202_ACCEPTED  # still processing
+            code = status.HTTP_202_ACCEPTED 
 
         return Response(TransactionSerializer(txn).data, status=code)

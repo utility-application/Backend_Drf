@@ -12,8 +12,11 @@ def ask_provider(txn):
         from apps.airtime.providers import get_provider
     elif txn.type == Transaction.Type.DATA:
         from apps.data.providers import get_provider
+    elif txn.type == Transaction.Type.ELECTRICITY:
+        from apps.electricity.providers import get_provider
+    elif txn.type == Transaction.Type.CABLE:
+        from apps.cable.providers import get_provider
     else:
-        
         return ProviderResult(UNKNOWN, message="No reconciler for this type yet.")
 
     try:

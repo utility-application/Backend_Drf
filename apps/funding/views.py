@@ -36,8 +36,14 @@ class FundingListView(generics.ListAPIView):
         return FundingRequest.objects.filter(user=self.request.user)
 
 
+class FundingDetailView(generics.RetrieveAPIView):
+    serializer_class = FundingRequestSerializer
+
+    def get_queryset(self):
+        return FundingRequest.objects.filter(user=self.request.user)
+
+
 class WebhookView(APIView):
-    
 
     authentication_classes = []
     permission_classes = [AllowAny]

@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.db import transaction as db_transaction
 
@@ -19,19 +19,20 @@ OK = "success"
 REJECTED = "failed"  
 UNKNOWN = "unknown"  
 
-
 @dataclass
 class ProviderResult:
     status: str
     reference: str = ""
     message: str = ""
+    
+    extra: dict = field(default_factory=dict)
 
 
 class IdempotencyConflict(Exception):
-    pass
+    
 
 
-def _update(txn, **fields):
+ def _update(txn, **fields):
     for name, value in fields.items():
         setattr(txn, name, value)
     txn.save(update_fields=[*fields, "updated_at"])
@@ -40,7 +41,7 @@ def _update(txn, **fields):
 def settle(txn_id, result):
     
     with db_transaction.atomic():
-
+        
         txn = Transaction.objects.select_for_update().get(pk=txn_id)
         if txn.status != Transaction.Status.PROCESSING:
             return txn
@@ -51,6 +52,7 @@ def settle(txn_id, result):
                 status=Transaction.Status.SUCCESS,
                 provider_reference=result.reference,
                 status_message="",
+                metadata={**txn.metadata, **result.extra},
             )
         elif result.status == REJECTED:
             credit_wallet(
@@ -82,7 +84,7 @@ def process_purchase(
 ):
     wallet = user.wallet
 
-    
+
     txn, created = Transaction.objects.get_or_create(
         user=user,
         idempotency_key=idempotency_key,
@@ -102,6 +104,8 @@ def process_purchase(
                 "This idempotency key was already used for a different purchase."
             )
         return txn  
+
+    
     try:
         with db_transaction.atomic():
             debit_wallet(
