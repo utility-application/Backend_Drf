@@ -15,10 +15,10 @@ class Transaction(BaseModel):
         FUNDING = "funding", "Wallet funding"
 
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending"  # created, wallet not yet debited
-        PROCESSING = "processing", "Processing"  # debited, waiting on the provider
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
         SUCCESS = "success", "Success"
-        FAILED = "failed", "Failed"  # failed, and any debit has been refunded
+        FAILED = "failed", "Failed"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="transactions"
@@ -30,11 +30,8 @@ class Transaction(BaseModel):
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.PENDING
     )
-    # Kobo, always positive.
     amount = models.BigIntegerField()
-    # Supplied by the client so a retried request can't charge twice.
     idempotency_key = models.CharField(max_length=100)
-    # Phone number, meter number, smartcard number and so on.
     recipient = models.CharField(max_length=50, blank=True)
     provider = models.CharField(max_length=50, blank=True)
     provider_reference = models.CharField(max_length=100, blank=True)

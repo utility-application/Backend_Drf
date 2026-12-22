@@ -19,10 +19,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    # third party
     "rest_framework",
     "corsheaders",
-    # gbam apps
     "apps.common",
     "apps.airtime",
     "apps.accounts",
@@ -98,7 +96,6 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
-    # Locked by default: a view must opt in to being public.
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
@@ -107,9 +104,9 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "30/min",
-        "user": "120/min",
-        "verify": "10/min",
+        "anon": env("THROTTLE_ANON", default="30/min"),
+        "user": env("THROTTLE_USER", default="120/min"),
+        "verify": env("THROTTLE_VERIFY", default="10/min"),
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
@@ -124,7 +121,7 @@ SIMPLE_JWT = {
 }
 PAYMENT_WEBHOOK_SECRET = env("PAYMENT_WEBHOOK_SECRET")
 PAYMENT_GATEWAY = env("PAYMENT_GATEWAY", default="apps.funding.gateways.mock.MockGateway")
-BILLS_PROVIDER = env("BILLS_PROVIDER", default="mock")  # "mock" or "vtpass"
+BILLS_PROVIDER = env("BILLS_PROVIDER", default="mock")
 VTPASS_BASE_URL = env("VTPASS_BASE_URL", default="https://sandbox.vtpass.com/api")
 VTPASS_API_KEY = env("VTPASS_API_KEY", default="")
 VTPASS_PUBLIC_KEY = env("VTPASS_PUBLIC_KEY", default="")

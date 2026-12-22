@@ -13,7 +13,6 @@ class DataPlanSerializer(serializers.ModelSerializer):
 
 
 class DataPurchaseSerializer(serializers.Serializer):
-    # No amount field on purpose: the price comes from the plan.
     plan_id = serializers.CharField(max_length=50)
     phone_number = serializers.CharField(max_length=20)
 

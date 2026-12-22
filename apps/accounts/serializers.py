@@ -20,14 +20,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_phone_number(self, value):
-        # Store "no phone number" as NULL, not "", because phone_number is unique.
         return value or None
 
     def validate(self, attrs):
         password = attrs["password"]
         candidate = User(**{k: v for k, v in attrs.items() if k != "password"})
         try:
-            # Passing the user lets Django reject passwords too similar to their email or name.
             password_validation.validate_password(password, user=candidate)
         except DjangoValidationError as exc:
             raise serializers.ValidationError({"password": list(exc.messages)})

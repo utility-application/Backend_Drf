@@ -36,6 +36,6 @@ class AirtimePurchaseView(APIView):
         elif txn.status == Transaction.Status.FAILED:
             code = status.HTTP_400_BAD_REQUEST
         else:
-            code = status.HTTP_202_ACCEPTED  # still processing
+            code = status.HTTP_202_ACCEPTED
 
         return Response(TransactionSerializer(txn).data, status=code)

@@ -11,7 +11,6 @@ class WalletAdmin(admin.ModelAdmin):
     readonly_fields = ("user", "balance", "currency", "created_at", "updated_at")
 
     def has_add_permission(self, request):
-        # Wallets are created by code, never by hand.
         return False
 
     def has_delete_permission(self, request, obj=None):

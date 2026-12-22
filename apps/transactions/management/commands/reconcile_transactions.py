@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from apps.transactions.models import Transaction
 from apps.transactions.reconciliation import reconcile_one
+from apps.transactions.services import expire_pending
 
 GIVE_UP_AFTER = timedelta(hours=24)
 
@@ -22,6 +23,13 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         cutoff = timezone.now() - timedelta(minutes=options["min_age"])
+
+        abandoned = Transaction.objects.filter(
+            status=Transaction.Status.PENDING, updated_at__lte=cutoff
+        ).values_list("pk", flat=True)
+        expired = sum(
+            expire_pending(pk).status == Transaction.Status.FAILED for pk in list(abandoned)
+        )
         stuck = list(
             Transaction.objects.filter(
                 status=Transaction.Status.PROCESSING, updated_at__lte=cutoff
@@ -41,5 +49,6 @@ class Command(BaseCommand):
 
         self.stdout.write(
             f"Checked {len(stuck)}: {counts['success']} completed, "
-            f"{counts['failed']} refunded, {counts['processing']} still unknown."
+            f"{counts['failed']} refunded, {counts['processing']} still unknown. "
+            f"Expired {expired} abandoned pending."
         )

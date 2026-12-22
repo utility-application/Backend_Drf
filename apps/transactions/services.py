@@ -28,11 +28,11 @@ class ProviderResult:
     extra: dict = field(default_factory=dict)
 
 
-class IdempotencyConflict(Exception):
+class IdempotencyConflict(Exception): pass
     
 
 
- def _update(txn, **fields):
+def _update(txn, **fields):
     for name, value in fields.items():
         setattr(txn, name, value)
     txn.save(update_fields=[*fields, "updated_at"])
@@ -68,6 +68,19 @@ def settle(txn_id, result):
             
             _update(txn, status_message=result.message)
 
+        return txn
+
+
+def expire_pending(txn_id):
+    with db_transaction.atomic():
+        txn = Transaction.objects.select_for_update().get(pk=txn_id)
+        if txn.status != Transaction.Status.PENDING:
+            return txn
+        _update(
+            txn,
+            status=Transaction.Status.FAILED,
+            status_message="Purchase was interrupted before your wallet was charged.",
+        )
         return txn
 
 
@@ -108,13 +121,17 @@ def process_purchase(
     
     try:
         with db_transaction.atomic():
+            locked = Transaction.objects.select_for_update().get(pk=txn.pk)
+            if locked.status != Transaction.Status.PENDING:
+                return locked
             debit_wallet(
                 wallet.id, amount, f"{txn.id}:debit", f"{type} purchase for {recipient}"
             )
-            _update(txn, status=Transaction.Status.PROCESSING)
+            _update(locked, status=Transaction.Status.PROCESSING)
     except (InsufficientFunds, WalletFrozen) as exc:
         _update(txn, status=Transaction.Status.FAILED, status_message=str(exc))
         return txn
+    txn = locked
 
     
     try:

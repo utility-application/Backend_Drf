@@ -11,7 +11,7 @@ class BaseModel(models.Model):
     id_prefix =""
     id =models.CharField(primary_key=True, max_length=50, editable=False)
     created_at = models.DateTimeField (auto_now_add=True)
-    updated_at= models.DateTimeField (auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         abstract = True

@@ -1,4 +1,3 @@
-"""Walk-through test for the Gbam backend. Run it while the server is running."""
 import hashlib
 import hmac
 import json
@@ -18,7 +17,7 @@ env = environ.Env()
 environ.Env.read_env(Path(__file__).resolve().parent / ".env")
 SECRET = env("PAYMENT_WEBHOOK_SECRET")
 
-RUN = uuid.uuid4().hex[:8]  # makes idempotency keys unique on every run
+RUN = uuid.uuid4().hex[:8]
 results = []
 
 
@@ -42,7 +41,6 @@ def call(method, path, body=None, token=None, headers=None, raw=None):
 
 
 def confirm(payload, forge=False):
-    """Pretend to be the payment provider: send a signed webhook."""
     body = json.dumps(payload).encode()
     signature = "forged" if forge else hmac.new(
         SECRET.encode(), body, hashlib.sha512
@@ -77,7 +75,6 @@ def buy(token, key, phone, amount):
     )
 
 
-# ---------------------------------------------------------------- 1. account
 print("\n1. ACCOUNT")
 code, data = call("POST", "/api/v1/auth/register/", {
     "email": EMAIL, "first_name": "Test", "last_name": "User", "password": PASSWORD,
@@ -95,7 +92,6 @@ check("/me/ without a token is refused (401)", code == 401, code)
 code, data = call("GET", "/api/v1/wallet/", token=token)
 check("wallet exists with a wal_ id", code == 200 and data["id"].startswith("wal_"), data)
 
-# --------------------------------------------------------------- 2. funding
 print("\n2. FUNDING")
 start = balance(token)
 code, f1 = call("POST", "/api/v1/funding/initiate/", {"amount": 500000}, token=token)
@@ -115,7 +111,7 @@ code, data = confirm(payload)
 check("real webhook accepted", code == 200 and data.get("status") == "success", (code, data))
 check("wallet credited exactly N5,000", balance(token) == start + 500000)
 
-confirm(payload)  # the provider sends the same notification again
+confirm(payload)
 check("repeated webhook does NOT credit twice", balance(token) == start + 500000)
 
 before = balance(token)
@@ -129,7 +125,6 @@ code, f3 = call("POST", "/api/v1/funding/initiate/", {"amount": 500000}, token=t
 code, data = confirm({"reference": f3["id"], "status": "pending", "amount": 500000})
 check("a 'pending' webhook credits nothing", balance(token) == before, data)
 
-# --------------------------------------------------------------- 3. airtime
 print("\n3. AIRTIME")
 a = balance(token)
 
@@ -137,7 +132,7 @@ code, t1 = buy(token, "ok", "08012345678", 10000)
 check("purchase succeeds (201, success)", code == 201 and t1.get("status") == "success", (code, t1))
 check("N100 taken from the wallet", balance(token) == a - 10000)
 
-code, t1b = buy(token, "ok", "08012345678", 10000)  # same key again
+code, t1b = buy(token, "ok", "08012345678", 10000)
 check("same key returns the SAME transaction", t1b.get("id") == t1.get("id"), t1b)
 check("same key does NOT charge twice", balance(token) == a - 10000)
 
@@ -157,7 +152,6 @@ check(
 )
 check("refused purchase takes no money", balance(token) == a - 20000)
 
-# ---------------------------------------------------------------- 4. history
 print("\n4. LEDGER (newest first)")
 code, data = call("GET", "/api/v1/wallet/ledger/", token=token)
 for entry in data["results"][:8]:
@@ -166,7 +160,6 @@ for entry in data["results"][:8]:
 passed = sum(results)
 print(f"\nRESULT: {passed} of {len(results)} checks passed")
 
-# ------------------------------------------------------- 5. reconciliation
 print("\n5. RECONCILIATION")
 
 
@@ -201,7 +194,6 @@ check("undelivered purchase was refunded", balance(token) == held + 10000)
 after = balance(token)
 reconcile()
 check("running reconcile again changes nothing", balance(token) == after)
-# ------------------------------------------------------- 6. data bundles
 print("\n6. DATA BUNDLES")
 
 
@@ -224,7 +216,6 @@ check("MTN plan list is returned", True)
 plan = plans[0]
 d0 = balance(token)
 
-# The client also sends amount=1. It must be ignored.
 code, d1 = buy_data("d-ok", "08012345678", plan["id"], {"amount": 1})
 check("data purchase succeeds (201, success)", code == 201 and d1.get("status") == "success", (code, d1))
 check(

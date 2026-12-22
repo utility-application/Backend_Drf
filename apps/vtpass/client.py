@@ -92,7 +92,6 @@ def to_result(data):
 
 
 def requery(txn):
-    """Ask VTpass what really happened to a transaction."""
     request_id = txn.metadata.get("vtpass_request_id")
     if not request_id:
         
