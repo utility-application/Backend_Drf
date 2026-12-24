@@ -8,7 +8,10 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.accounts.pin import set_pin
 from apps.wallets.services import credit_wallet
+
+TEST_PIN = "4826"
 
 
 def make_user(email=None, balance=0):
@@ -16,6 +19,7 @@ def make_user(email=None, balance=0):
     user = User.objects.create_user(
         email=email, password="Sturdy-Pass-123", first_name="Test", last_name="User"
     )
+    set_pin(user, TEST_PIN)
     if balance:
         credit_wallet(user.wallet.id, balance, f"seed_{secrets.token_hex(6)}", "Seed")
         user.wallet.refresh_from_db()

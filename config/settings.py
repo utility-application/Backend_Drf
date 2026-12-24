@@ -107,6 +107,7 @@ REST_FRAMEWORK = {
         "anon": env("THROTTLE_ANON", default="30/min"),
         "user": env("THROTTLE_USER", default="120/min"),
         "verify": env("THROTTLE_VERIFY", default="10/min"),
+        "password": env("THROTTLE_PASSWORD", default="5/min"),
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,

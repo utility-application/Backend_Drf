@@ -2,6 +2,7 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pin import pin_denied
 from apps.transactions.models import Transaction
 from apps.transactions.serializers import TransactionSerializer
 from apps.transactions.services import IdempotencyConflict
@@ -34,6 +35,10 @@ class DataPurchaseView(APIView):
 
         serializer = DataPurchaseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        denied = pin_denied(request)
+        if denied:
+            return denied
 
         plan = DataPlan.objects.filter(
             id=serializer.validated_data["plan_id"], is_active=True

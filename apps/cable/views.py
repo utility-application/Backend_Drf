@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.pin import pin_denied
 from apps.transactions.models import Transaction
 from apps.transactions.serializers import TransactionSerializer
 from apps.transactions.services import IdempotencyConflict
@@ -66,6 +67,10 @@ class CablePurchaseView(APIView):
 
         serializer = CablePurchaseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        denied = pin_denied(request)
+        if denied:
+            return denied
         data = serializer.validated_data
 
         try:

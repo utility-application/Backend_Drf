@@ -9,7 +9,7 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from apps.airtime.services import buy_airtime
-from apps.common.testing import client_for, make_user
+from apps.common.testing import TEST_PIN, client_for, make_user
 from apps.data.models import DataPlan
 from apps.ledger.models import LedgerEntry
 from apps.transactions.models import Transaction
@@ -46,7 +46,7 @@ class AirtimePurchaseApiTests(TestCase):
     def buy(self, phone=GOOD, amount=20_000, key="key-1", network="mtn"):
         return self.client.post(
             "/api/v1/airtime/purchase/",
-            {"network": network, "phone_number": phone, "amount": amount},
+            {"network": network, "phone_number": phone, "amount": amount, "pin": TEST_PIN},
             format="json",
             HTTP_IDEMPOTENCY_KEY=key,
         )
@@ -61,7 +61,7 @@ class AirtimePurchaseApiTests(TestCase):
     def test_missing_idempotency_key_rejected(self):
         res = self.client.post(
             "/api/v1/airtime/purchase/",
-            {"network": "mtn", "phone_number": GOOD, "amount": 20_000},
+            {"network": "mtn", "phone_number": GOOD, "amount": 20_000, "pin": TEST_PIN},
             format="json",
         )
         self.assertEqual(res.status_code, 400)
@@ -88,7 +88,7 @@ class AirtimePurchaseApiTests(TestCase):
         other = make_user(balance=50_000)
         res = client_for(other).post(
             "/api/v1/airtime/purchase/",
-            {"network": "mtn", "phone_number": GOOD, "amount": 20_000},
+            {"network": "mtn", "phone_number": GOOD, "amount": 20_000, "pin": TEST_PIN},
             format="json",
             HTTP_IDEMPOTENCY_KEY="key-1",
         )
@@ -158,7 +158,7 @@ class DataPurchaseApiTests(TestCase):
     def test_price_comes_from_plan(self):
         res = self.client.post(
             "/api/v1/data/purchase/",
-            {"plan_id": self.plan.id, "phone_number": GOOD, "amount": 1},
+            {"plan_id": self.plan.id, "phone_number": GOOD, "amount": 1, "pin": TEST_PIN},
             format="json",
             HTTP_IDEMPOTENCY_KEY="d-1",
         )
@@ -170,7 +170,7 @@ class DataPurchaseApiTests(TestCase):
         DataPlan.objects.filter(pk=self.plan.pk).update(is_active=False)
         res = self.client.post(
             "/api/v1/data/purchase/",
-            {"plan_id": self.plan.id, "phone_number": GOOD},
+            {"plan_id": self.plan.id, "phone_number": GOOD, "pin": TEST_PIN},
             format="json",
             HTTP_IDEMPOTENCY_KEY="d-2",
         )
@@ -385,3 +385,69 @@ class PurchaseConcurrencyTests(TransactionTestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(balance(user), 80_000)
         self.assertEqual(Transaction.objects.count(), 1)
+
+
+@override_settings(BILLS_PROVIDER="mock")
+class TransactionPinTests(TestCase):
+    def setUp(self):
+        self.user = make_user(balance=100_000)
+        self.client = client_for(self.user)
+
+    def buy(self, pin, key):
+        return self.client.post(
+            "/api/v1/airtime/purchase/",
+            {"network": "mtn", "phone_number": GOOD, "amount": 20_000, "pin": pin},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY=key,
+        )
+
+    def test_wrong_pin_never_charges(self):
+        res = self.buy("0000", "pin-1")
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.json()["code"], "pin_invalid")
+        self.assertEqual(res.json()["attempts_left"], 4)
+        self.assertEqual(balance(self.user), 100_000)
+        self.assertFalse(Transaction.objects.exists())
+
+    def test_right_pin_after_wrong_one_still_pays(self):
+        self.buy("0000", "pin-1")
+        res = self.buy(TEST_PIN, "pin-1")
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(balance(self.user), 80_000)
+
+    def test_five_wrong_pins_lock_even_the_right_one(self):
+        for attempt in range(5):
+            self.buy("0000", f"pin-{attempt}")
+        res = self.buy(TEST_PIN, "pin-ok")
+        self.assertEqual(res.json()["code"], "pin_locked")
+        self.assertEqual(balance(self.user), 100_000)
+
+    def test_resetting_pin_unlocks(self):
+        for attempt in range(5):
+            self.buy("0000", f"pin-{attempt}")
+        reset = self.client.post(
+            "/api/v1/auth/pin/", {"password": "Sturdy-Pass-123", "pin": "7395"}, format="json"
+        )
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(self.buy("7395", "pin-new").status_code, 201)
+
+    def test_user_without_pin_is_told_to_set_one(self):
+        self.user.transaction_pin = ""
+        self.user.save(update_fields=["transaction_pin"])
+        res = self.buy(TEST_PIN, "pin-none")
+        self.assertEqual(res.json()["code"], "pin_not_set")
+
+    def test_setting_pin_needs_the_password(self):
+        res = self.client.post("/api/v1/auth/pin/", {"password": "wrong", "pin": "4826"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("password", res.json())
+
+    def test_weak_pin_rejected(self):
+        res = self.client.post(
+            "/api/v1/auth/pin/", {"password": "Sturdy-Pass-123", "pin": "1111"}, format="json"
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("pin", res.json())
+
+    def test_me_reports_has_pin(self):
+        self.assertTrue(self.client.get("/api/v1/auth/me/").json()["has_pin"])
