@@ -36,6 +36,10 @@ def attach_request_id(txn):
     return request_id
 
 
+def customer_phone(txn):
+    return txn.user.phone_number or settings.VTPASS_FALLBACK_PHONE
+
+
 def call(method, path, payload=None, params=None):
     
     headers = {"api-key": settings.VTPASS_API_KEY}

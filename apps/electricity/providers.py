@@ -1,7 +1,10 @@
 import secrets
 from dataclasses import dataclass
 
+from django.conf import settings
+
 from apps.transactions.services import OK, REJECTED, UNKNOWN, ProviderResult
+from apps.vtpass import client
 
 VALID = "valid"
 INVALID = "invalid"
@@ -63,6 +66,80 @@ class MockElectricityProvider:
         return ProviderResult(UNKNOWN, message="Provider has no final status yet.")
 
 
+DISCO_SERVICE_IDS = {
+    "ikeja": "ikeja-electric",
+    "eko": "eko-electric",
+    "abuja": "abuja-electric",
+    "ibadan": "ibadan-electric",
+    "kano": "kano-electric",
+    "portharcourt": "portharcourt-electric",
+    "jos": "jos-electric",
+    "kaduna": "kaduna-electric",
+    "enugu": "enugu-electric",
+    "benin": "benin-electric",
+    "aba": "aba-electric",
+    "yola": "yola-electric",
+}
+
+
+def _token_from(data):
+    if not data:
+        return ""
+    token = data.get("token") or data.get("mainToken") or data.get("purchased_code") or ""
+    return str(token).replace("Token :", "").replace("Token:", "").strip()
+
+
+class VTpassElectricityProvider:
+    name = "vtpass"
+
+    def verify(self, disco, meter_number, meter_type):
+        data = client.call(
+            "POST",
+            "merchant-verify",
+            {
+                "serviceID": DISCO_SERVICE_IDS[disco],
+                "billersCode": meter_number,
+                "type": meter_type,
+            },
+        )
+        if data is None:
+            return VerifyResult(UNAVAILABLE, message="Verification is unavailable right now.")
+
+        content = data.get("content") or {}
+        if content.get("error") or content.get("WrongBillersCode") or not content.get("Customer_Name"):
+            return VerifyResult(INVALID, message=str(content.get("error") or "Meter number not found."))
+
+        return VerifyResult(
+            VALID,
+            customer_name=str(content.get("Customer_Name", "")).strip(),
+            address=str(content.get("Address", "")).strip(),
+        )
+
+    def purchase(self, txn):
+        request_id = client.attach_request_id(txn)
+        data = client.call(
+            "POST",
+            "pay",
+            {
+                "request_id": request_id,
+                "serviceID": DISCO_SERVICE_IDS[txn.metadata["disco"]],
+                "billersCode": txn.recipient,
+                "variation_code": txn.metadata["meter_type"],
+                "amount": txn.amount // 100,
+                "phone": client.customer_phone(txn),
+            },
+        )
+        result = client.to_result(data)
+        token = _token_from(data)
+        if token and result.status == OK:
+            result.extra = {"token": token}
+        return result
+
+    def query(self, txn):
+        return client.requery(txn)
+
+
 def get_provider():
-    
+    if settings.BILLS_PROVIDER == "vtpass":
+        return VTpassElectricityProvider()
     return MockElectricityProvider()

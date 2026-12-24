@@ -7,6 +7,7 @@ from .gateways import get_gateway
 from .models import FundingRequest
 from .serializers import FundingRequestSerializer, InitiateFundingSerializer
 from .services import confirm_funding
+from .gateways.base import GatewayError
 
 
 class InitiateFundingView(APIView):
@@ -21,7 +22,16 @@ class InitiateFundingView(APIView):
             amount=serializer.validated_data["amount"],
             provider=gateway.name,
         )
-        funding.checkout_url = gateway.create_checkout(funding)
+        try:
+            funding.checkout_url = gateway.create_checkout(funding)
+        except GatewayError as exc:
+            funding.status = FundingRequest.Status.FAILED
+            funding.status_message = str(exc)[:255]
+            funding.save(update_fields=["status", "status_message", "updated_at"])
+            return Response(
+                {"detail": "We couldn't start the payment. Please try again."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
         funding.save(update_fields=["checkout_url", "updated_at"])
 
         return Response(

@@ -123,6 +123,20 @@ PAYMENT_WEBHOOK_SECRET = env("PAYMENT_WEBHOOK_SECRET")
 PAYMENT_GATEWAY = env("PAYMENT_GATEWAY", default="apps.funding.gateways.mock.MockGateway")
 BILLS_PROVIDER = env("BILLS_PROVIDER", default="mock")
 VTPASS_BASE_URL = env("VTPASS_BASE_URL", default="https://sandbox.vtpass.com/api")
-VTPASS_API_KEY = env("VTPASS_API_KEY", default="")
-VTPASS_PUBLIC_KEY = env("VTPASS_PUBLIC_KEY", default="")
-VTPASS_SECRET_KEY = env("VTPASS_SECRET_KEY", default="")
+VTPASS_API_KEY = env("VTPASS_API_KEY", default="").strip()
+VTPASS_PUBLIC_KEY = env("VTPASS_PUBLIC_KEY", default="").strip()
+VTPASS_SECRET_KEY = env("VTPASS_SECRET_KEY", default="").strip()
+VTPASS_FALLBACK_PHONE = env("VTPASS_FALLBACK_PHONE", default="")
+PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY", default="").strip()
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000")
+
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=60 * 60 * 24 * 30)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True

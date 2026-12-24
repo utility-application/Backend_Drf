@@ -1,6 +1,10 @@
 from dataclasses import dataclass
 
 
+class GatewayError(Exception):
+    pass
+
+
 @dataclass
 class WebhookEvent:
     reference: str  
